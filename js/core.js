@@ -305,7 +305,8 @@ const loadData = async () => {
             localforage.getItem(getStorageKey('myStickerLibrary')),
             localforage.getItem(getStorageKey('customReplyGroups')),
             localforage.getItem(getStorageKey('customPokeGroups')),
-            localforage.getItem(getStorageKey('customStatusGroups'))
+            localforage.getItem(getStorageKey('customStatusGroups')),
+            localforage.getItem(getStorageKey('customRepliesAudio'))
         ]);
         const getVal = (index) => results[index].status === 'fulfilled' ? results[index].value : null;
 
@@ -330,6 +331,7 @@ const loadData = async () => {
         const savedReplyGroups = getVal(18);
         const savedPokeGroups = getVal(19);
         const savedStatusGroups = getVal(20);
+        window.customRepliesAudio = ReplyAudio.normalize(getVal(21));
 
         if (savedPartnerPersonas) partnerPersonas = savedPartnerPersonas;
 
@@ -563,9 +565,11 @@ const saveData = async () => {
         return;
     }
 
+    ReplyAudio.prune(customReplies);
     const promises = [
         { key: 'chatSettings',           val: () => localforage.setItem(getStorageKey('chatSettings'), settings) },
         { key: 'customReplies',          val: () => localforage.setItem(getStorageKey('customReplies'), customReplies) },
+        { key: 'customRepliesAudio', val: () => localforage.setItem(getStorageKey('customRepliesAudio'), window.customRepliesAudio || {}) },
         { key: 'customReplyGroups',      val: () => localforage.setItem(getStorageKey('customReplyGroups'), window.customReplyGroups || []) },
         { key: 'customPokeGroups',        val: () => localforage.setItem(getStorageKey('customPokeGroups'), window.customPokeGroups || []) },
         { key: 'customStatusGroups',      val: () => localforage.setItem(getStorageKey('customStatusGroups'), window.customStatusGroups || []) },
@@ -1068,6 +1072,8 @@ function createMessageFragment(msg, prevMsg, nextMsg, lastSenderRef) {
         messageDiv.className = `message message-${msg.sender === 'user' ? 'sent' : 'received'} ${settings.bubbleStyle}`;
     }
     messageDiv.innerHTML = messageHTML;
+    const voicePlayer = ReplyAudio.player(msg.replyAudio);
+    if (voicePlayer) messageDiv.appendChild(voicePlayer);
 
     let actionsHTML = '';
     if (settings.replyEnabled) actionsHTML += `<button class="meta-action-btn reply-btn" title="回复"><i class="fas fa-reply"></i></button>`;
@@ -1714,6 +1720,7 @@ if (partnerPersonas && partnerPersonas.length > 0 && Math.random() < 0.3) {
                         id: Date.now() + i,
                         sender: settings.partnerName || '对方',
                         text: finalText,
+                        replyAudio: ReplyAudio.snapshot(replyText),
                         timestamp: new Date(),
                         status: 'received',
                         favorited: false,
@@ -1949,6 +1956,7 @@ function showModal(modalElement, focusElement = null) {
                     }
                     if (inclReplies)  {
                         exportObj.customReplies = customReplies;
+                        exportObj.customRepliesAudio = ReplyAudio.select(customReplies);
                         if (customEmojis && customEmojis.length > 0) exportObj.customEmojis = customEmojis;
                         exportObj.exportModules.push('customReplies');
                     }
@@ -2065,6 +2073,7 @@ function showModal(modalElement, focusElement = null) {
                         }
                         if (Object.keys(customWeatherMap).length) converted.customWeatherMap = customWeatherMap;
 
+                        converted.customRepliesAudio = parseVal(getVal('customRepliesAudio'));
                         const replies = parseVal(getVal('customReplies'));
                         if (Array.isArray(replies)) { converted.customReplies = replies; converted.exportModules.push('customReplies'); }
 
@@ -2161,7 +2170,10 @@ function showModal(modalElement, focusElement = null) {
                             if (importedData.dgStatusPool) { try { localStorage.setItem('dg_status_pool', JSON.stringify(importedData.dgStatusPool)); } catch(e2) {} }
                             if (importedData.customWeatherMap) { try { Object.keys(importedData.customWeatherMap).forEach(wk => localStorage.setItem(wk, importedData.customWeatherMap[wk])); } catch(e2) {} }
                         }
-                        if (doReplies  && importedData.customReplies)  customReplies  = importedData.customReplies;
+                        if (doReplies && importedData.customReplies) {
+                            customReplies = importedData.customReplies;
+                            ReplyAudio.mergeImport(importedData.customRepliesAudio, customReplies, true);
+                        }
                         if (doReplies  && importedData.customEmojis && Array.isArray(importedData.customEmojis)) customEmojis = importedData.customEmojis;
                         if (doAnn      && importedData.anniversaries)   anniversaries  = importedData.anniversaries;
                         if (doThemes   && importedData.customThemes)    customThemes   = importedData.customThemes;

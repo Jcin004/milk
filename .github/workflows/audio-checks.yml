@@ -1,0 +1,26 @@
+name: Audio attachment checks
+on:
+  push:
+    branches: [feat/reply-audio-20261201]
+  pull_request:
+    paths:
+      - 'js/**'
+      - 'tests/reply-audio*'
+      - '.github/workflows/audio-checks.yml'
+permissions:
+  contents: read
+jobs:
+  audio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/reply-audio.test.cjs
+      - run: npm install --prefix /tmp/milk-audio-tests playwright
+      - run: /tmp/milk-audio-tests/node_modules/.bin/playwright install --with-deps chromium
+      - run: node tests/reply-audio-browser.cjs
+        env:
+          NODE_PATH: /tmp/milk-audio-tests/node_modules

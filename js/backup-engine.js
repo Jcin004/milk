@@ -12,7 +12,7 @@
     }
 
     function isDataMediaUrl(s) {
-        return typeof s === 'string' && s.length > MIN_MEDIA_CHARS && /^data:(image|video)\//i.test(s);
+        return typeof s === 'string' && s.length > MIN_MEDIA_CHARS && /^data:(image|video|audio)\//i.test(s);
     }
 
     function isZipArrayBuffer(ab) {
