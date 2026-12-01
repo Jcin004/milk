@@ -792,6 +792,7 @@ function _createCard(item, index, disabledSet) {
     div.querySelector('[data-action="disable"]').onclick = (e) => { e.stopPropagation(); _toggleItemDisable(item); };
     div.querySelector('[data-action="tag"]').onclick = (e) => { e.stopPropagation(); _showSingleItemGroupPicker(item, _getGroupCtx()); };
 
+    if (currentMajorTab === 'reply' && currentSubTab === 'custom') ReplyAudio.addControls(div, item);
     return div;
 }
 
@@ -1376,7 +1377,10 @@ function editItem(index, oldText) {
             });
         }
     }
-    if (currentMajorTab === 'reply' && currentSubTab === 'custom') customReplies[index] = newText.trim();
+    if (currentMajorTab === 'reply' && currentSubTab === 'custom') {
+        customReplies[index] = newText.trim();
+        ReplyAudio.rename(oldText, newText.trim(), customReplies);
+    }
     else if (currentSubTab === 'pokes') customPokes[index] = newText.trim();
     else if (currentSubTab === 'statuses') customStatuses[index] = newText.trim();
     else if (currentSubTab === 'mottos') customMottos[index] = newText.trim();
@@ -1525,7 +1529,7 @@ function _showExportUI() {
 function _doExport(selectedModules) {
     const libraryData = { exportDate: new Date().toISOString(), modules: [] };
     selectedModules.forEach(m => {
-        if (m.key === 'customReplies')         { libraryData.customReplies      = customReplies;                  libraryData.modules.push('replies'); }
+        if (m.key === 'customReplies')         { libraryData.customReplies      = customReplies; libraryData.customRepliesAudio = ReplyAudio.select(customReplies);                  libraryData.modules.push('replies'); }
         else if (m.key === 'customPokes')      { libraryData.customPokes        = customPokes;                    libraryData.modules.push('pokes'); }
         else if (m.key === 'customStatuses')   { libraryData.customStatuses     = customStatuses;                 libraryData.modules.push('statuses'); }
         else if (m.key === 'customMottos')     { libraryData.customMottos       = customMottos;                   libraryData.modules.push('mottos'); }
@@ -1622,6 +1626,7 @@ function _showGroupExportPicker(type) {
             _groupExport: true,
             _groupExportType: type
         };
+        if (cfg.itemKey === 'customReplies') libraryData.customRepliesAudio = ReplyAudio.select([...allItems]);
         const groupNames = selectedGroups.map(g => g.name).join('+');
         const fileName = `${cfg.filePrefix}-${groupNames}-${new Date().toISOString().slice(0,10)}.json`;
         exportDataToMobileOrPC(JSON.stringify(libraryData, null, 2), fileName);
@@ -1856,6 +1861,9 @@ function _showImportUI(data) {
                         localStorage.setItem('dg_status_pool', JSON.stringify(pool));
                     }
                 });
+            }
+            if (selected.some(m => m.key === 'customReplies')) {
+                ReplyAudio.mergeImport(data.customRepliesAudio, data.customReplies, overwrite);
             }
             throttledSaveData();
             if (typeof renderReplyLibrary === 'function') renderReplyLibrary();
