@@ -21,6 +21,11 @@ jobs:
       - run: node tests/reply-audio.test.cjs
       - run: npm install --prefix /tmp/milk-audio-tests playwright
       - run: /tmp/milk-audio-tests/node_modules/.bin/playwright install --with-deps chromium
+      - run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
       - run: node tests/reply-audio-browser.cjs
         env:
           NODE_PATH: /tmp/milk-audio-tests/node_modules

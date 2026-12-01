@@ -72,6 +72,23 @@ const path = require('node:path');
             return ReplyAudio.importFile(file);
         }, wav);
         if (!extracted.dataUrl.startsWith('data:audio/wav;')) throw Error('Video extraction output is not audio');
-        console.log('Browser WAV import/play/save/cancel/quota/session and extraction-branch checks passed');
+        const { execFileSync } = require('node:child_process');
+        const mp4 = execFileSync('ffmpeg', ['-v','error',
+            '-f','lavfi','-i','color=c=black:s=16x16:r=10:d=0.5',
+            '-f','lavfi','-i','sine=frequency=440:sample_rate=48000:duration=0.5',
+            '-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac',
+            '-movflags','frag_keyframe+empty_moov','-f','mp4','pipe:1']);
+        const realVideo = await page.evaluate(bytes => ReplyAudio.importFile(
+            new File([new Uint8Array(bytes)], 'real-clip.mp4', { type: 'video/mp4' })
+        ), Array.from(mp4));
+        if (!realVideo.dataUrl.startsWith('data:audio/wav;') || realVideo.duration < 0.4)
+            throw Error('Real MP4 extraction failed');
+        await page.evaluate(async entry => {
+            const audio = ReplyAudio.player(entry);
+            document.body.appendChild(audio);
+            const ended = new Promise((resolve, reject) => { audio.onended = resolve; audio.onerror = reject; });
+            await audio.play(); await ended;
+        }, realVideo);
+        console.log('Browser audio checks and real H.264/AAC MP4 extraction/playback passed');
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
