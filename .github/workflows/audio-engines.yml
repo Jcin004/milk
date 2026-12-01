@@ -1,0 +1,31 @@
+name: Prepare pinned Android audio engines
+on:
+  push:
+    branches: [feat/audio-enhancement-20261202]
+    paths: ['.github/workflows/audio-engines.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  engines:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download official dependencies
+        run: |
+          set -euo pipefail
+          mkdir deps
+          cd deps
+          curl -fL --retry 3 -o sherpa.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-android.tar.bz2
+          echo '2a30b222abae6d5cf544df4a1c27944279449c25dbb9c755097189cb45db1df0  sherpa.tar.bz2' | sha256sum -c
+          curl -fL --retry 3 -O https://repo.maven.apache.org/maven2/net/java/dev/jna/jna/5.17.0/jna-5.17.0.aar
+          curl -fL --retry 3 -O https://github.com/k2-fsa/sherpa-onnx/releases/download/speech-enhancement-models/gtcrn_simple.onnx
+          curl -fL --retry 3 -O https://github.com/k2-fsa/sherpa-onnx/releases/download/source-separation-models/UVR_MDXNET_9482.onnx
+          curl -fL --retry 3 -O https://github.com/k2-fsa/sherpa-onnx/releases/download/source-separation-models/audio_example.wav
+          curl -fL -o sherpa-LICENSE https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/v2.0.3/LICENSE
+          curl -fL -o JNA-LICENSE https://raw.githubusercontent.com/java-native-access/jna/5.17.0/LICENSE
+          sha256sum * > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-audio-engines
+          path: deps/
+          retention-days: 7
